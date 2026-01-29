@@ -1,0 +1,347 @@
+<!DOCTYPE html><html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Историческая викторина — демо</title>
+<style>
+  :root{
+    --card-bg: rgba(255,250,240,0.85);
+    --accent:#b8860b; /* gold-ish */
+    --muted:#666;
+  }
+  html,body{height:100%;margin:0;font-family:Inter, system-ui, Arial, sans-serif;background:#efe7d6;}
+  /* classic parchment background */
+  body{
+    background-image: linear-gradient(180deg, rgba(0,0,0,0.12) 0%, rgba(255,255,255,0.04) 100%), url('');
+    background-color:#f5eedf;
+    background-size:cover;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{max-width:900px;margin:18px auto;padding:18px}
+  header{display:flex;align-items:center;gap:12px}
+  header .logo{width:64px;height:64px;border-radius:8px;background:linear-gradient(135deg,#efd9b4,#d9b48a);display:flex;align-items:center;justify-content:center;font-weight:700;color:#5a3b00}
+  h1{margin:0;font-size:20px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:18px}
+  .card{position:relative;border-radius:12px;overflow:hidden;box-shadow:0 6px 18px rgba(30,20,10,0.12);min-height:140px;cursor:pointer}
+  .card .cover{position:absolute;inset:0;background-size:cover;background-position:center;filter:contrast(0.9) saturate(0.9)}
+  .card .overlay{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0.25),rgba(0,0,0,0.45));}
+  .card .content{position:relative;padding:16px;color:white}
+  .card .title{font-size:18px;font-weight:700}
+  .sub{margin-top:6px;color:rgba(255,255,255,0.9);font-size:13px}/* screens */ .screen{display:none} .screen.active{display:block}
+
+/* quiz UI */ .question-box{background:var(--card-bg);padding:16px;border-radius:10px;box-shadow:0 6px 14px rgba(20,10,0,0.06);} #questionText{font-size:18px;font-weight:600;margin:0} .q-image{max-width:100%;height:180px;object-fit:cover;border-radius:8px;margin-top:12px;background:#ddd} .answers{margin-top:12px;display:flex;flex-direction:column;gap:10px} .ans-btn{padding:12px 14px;border-radius:10px;border:none;font-size:16px;text-align:left;background:#2c7be5;color:#fff;cursor:pointer} .ans-btn.small{font-size:14px;padding:10px} .info-row{display:flex;justify-content:space-between;align-items:center;margin-top:12px} .timer, .score{font-weight:600;color:var(--muted)} .controls{display:flex;gap:8px} .secondary{background:#fff;color:#333;border:1px solid #ddd}
+
+/* modal / shop */ .modal{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center} .modal .box{background:white;padding:18px;border-radius:10px;width:90%;max-width:420px}
+
+/* result */ .result{background:var(--card-bg);padding:18px;border-radius:12px}
+
+footer{margin-top:18px;text-align:center;color:var(--muted);font-size:13px}
+
+@media (max-width:480px){.q-image{height:140px}} </style>
+
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">И</div>
+    <div>
+      <h1>История — Учебник / Викторина</h1>
+      <div style="font-size:13px;color:var(--muted)">Классика — меняющиеся фоны по категории. Ты добавишь картинки сам.</div>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:8px">
+      <button id="shopBtn" class="secondary">Магазин</button>
+      <button id="settingsBtn" class="secondary">Настройки</button>
+    </div>
+  </header>  <!-- MAIN MENU: Categories -->  <div id="menuScreen" class="screen active">
+    <h2>Категории</h2>
+    <div class="grid" id="categoriesGrid"></div>
+  </div>  <!-- Books screen -->  <div id="booksScreen" class="screen">
+    <button onclick="goBack()" class="secondary">⬅ Назад</button>
+    <h2 id="booksTitle">Учебники</h2>
+    <div class="grid" id="booksGrid" style="margin-top:12px"></div>
+  </div>  <!-- Chapters screen -->  <div id="chaptersScreen" class="screen">
+    <button onclick="goBack()" class="secondary">⬅ Назад</button>
+    <h2 id="chapTitle">Главы</h2>
+    <div class="grid" id="chapGrid" style="margin-top:12px"></div>
+  </div>  <!-- Quiz screen -->  <div id="quizScreen" class="screen">
+    <button onclick="goBackToMenu()" class="secondary">⬅ В меню</button><div style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+  <div class="question-box" style="flex:1">
+    <p id="questionText">Вопрос</p>
+    <img id="qImage" class="q-image" src="" alt="" style="display:none">
+    <div class="answers" id="answers"></div>
+    <div class="info-row">
+      <div class="timer">Время: <span id="qTimer">0.0</span> с</div>
+      <div class="score">Очки: <span id="score">0</span> / <span id="total">0</span></div>
+    </div>
+  </div>
+
+  <div style="width:260px;min-width:220px">
+    <div style="background:var(--card-bg);padding:12px;border-radius:10px">
+      <h3 id="chapterLabel">Глава</h3>
+      <p id="progressLabel">Вопрос <span id="currentNo">1</span> из <span id="qCount">0</span></p>
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+        <button id="hintBtn" class="secondary">Подсказка (убрать 1)</button>
+        <button id="skipBtn" class="secondary">Пропустить</button>
+        <button id="pauseBtn" class="secondary">Пауза</button>
+      </div>
+      <div style="margin-top:12px;font-size:13px;color:var(--muted)">Магазин: просмотр рекламы даёт подсказку. (В демо — симуляция)</div>
+    </div>
+    <div style="height:12px"></div>
+    <div style="background:var(--card-bg);padding:12px;border-radius:10px">
+      <h4>Всего время</h4>
+      <div style="font-weight:700;font-size:20px"><span id="totalTime">0.0</span> с</div>
+    </div>
+  </div>
+</div>
+
+  </div>  <!-- Result Screen -->  <div id="resultScreen" class="screen">
+    <div class="result">
+      <h2>Результат</h2>
+      <p id="resultScore"></p>
+      <p id="resultTime"></p>
+      <p id="resultPercent"></p>
+      <div id="rating"></div>
+      <div style="margin-top:12px"><button onclick="backToMenu()">В меню</button></div>
+    </div>
+  </div>  <!-- Shop Modal (simulated ad) -->  <div id="shopModal" style="display:none" class="modal">
+    <div class="box">
+      <h3>Магазин — получить подсказку</h3>
+      <p>Посмотреть рекламный ролик и получить подсказку (убирается 1 неверный вариант). В демо — симуляция просмотра.</p>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+        <button onclick="closeShop()" class="secondary">Отмена</button>
+        <button id="watchAdBtn">Смотреть (симуляция)</button>
+      </div>
+    </div>
+  </div>  <footer>Демо. Звуки и реклама — локальная симуляция. Для PlayMarket потребуется интеграция AdMob и TWA.</footer>
+</div><script>
+// --- Data structure: categories -> books -> chapters -> questions ---
+const DATA = [
+  {
+    id:'textbooks', title:'Учебники', cover:'',
+    books:[
+      { id:'uzb8-2024', title:'История Узбекистана — 8 класс (2024)', cover:'',
+        chapters:[
+          { id:'ch1', title:'Глава 1. Мавераннахр и Хорезм в XIII веке', questions: [
+            {q:'Когда султан Мухаммад Хорезмшах положил конец правлению династии Караханидов в Мавераннахре и сумел завоевать иранские провинции Керман, Мекран, а затем Белуджистан?', a:['В 1212 году','В 1210 году','В 1217 году','В 1216 году'], correct:0, img:''},
+            {q:'Какие территории входили в государство Мухаммада Хорезмшаха к 1217 году?', a:['Хорасан, Мавераннахр, Индия, Ирак и Египет', 'Персидский Ирак (Ирак аль-Аджам), Мазандаран, Арран, Азербайджан, Ширван, Персия, Керман, Мекран, Мангышлак, Сеистан, Гур, Газна и Бамиан', 'Сирия, Палестина, Малая Азия и Северная Африка','Хорасан, Восточный Иран и Закавказье без выхода к Индии'], correct:1, img:''},
+            {q:'В каком году были захвачены земли Газны, Гура и Бамиана, и с каким государством стало граничить государство султана Мухаммада Хорезмшаха?', a:['В 1214 году — с Китаем','В 1215 году — с Монголией','В 1217 году — с Хорасаном','В 1216 году — с Индией'], correct:3, img:''},
+            {q:'Когда государство Хорезмшахов-Ануштегинидов отличалось обширностью территории, значительным политическим влиянием, высоким потенциалом народа, развитой культурой и экономической жизнью?', a:['В конце XII века','В начале XIII века','В середине XIII века','В конце XIII века'], correct:1, img:''},
+            {q:'Какой численности достигало войско султана Мухаммада Хорезмшаха?', a:['До 100 000 человек','До 200 000 человек','До 300 000 человек','До 400 000 человек'], correct:3, img:''},
+            {q:'Какие племена входили в состав регулярного войска султана Мухаммада Хорезмшаха?', a:['Огузы и карлуки','Татары и найманы','Персы и согдийцы','Канглы-кипчаки и туркмены'], correct:3, img:''},
+            {q:'Как называлось нерегулярное войско, составлявшее большую часть армии Хорезмшаха?', a:['Калб','Харос','Лашкари берун','Хофия'], correct:2, img:''},
+            {q:'Какими видами оружия сражалось войско Хорезмшаха?', a:['Арбалет, топор и кинжал','Сабля, пика и щит','Праща, арбалет и топор','Лук, копьё, меч и булава'], correct:3, img:''},
+            {q:'Как назывался десяти-тысячный отряд телохранителей, состоявший из мамлюков (воинов-рабов)?', a:['Лашкари берун','Калб','Маймана','Харос'], correct:3, img:''},
+            {q:'Из каких частей состояло боевое построение войска Хорезмшаха?', a:['Центр, тыл, резерв и конница','Авангард, арьергард и центр','Правый фланг, левый фланг и резерв','Авангард (мукаддам или язак), правый фланг (маймана), левый фланг (майсара) и центр (калб)'], correct:3, img:''},
+            {q:'Как называлось специальное подразделение, которому поручалось завершение разгрома противника и которое действовало в качестве резерва?', a:['Лашкари берун','Калб','Харос','Хофия'], correct:3, img:''},
+            {q:'Какие средства использовались войсками Хорезмшаха для нападения на крепости?', a:['Тараны и осадные башни','Огненные стрелы и пороки','Пращи и стенобитные молоты','Камнемёты (катапульта, манджаник), осадные машины — даббабат ("черепахи") и матарис'], correct:3, img:''},
+            {q:'Какие сооружения и средства применялись для штурма стен крепости?', a:['Башни — харос, лестницы — салолим','Осадные башни — матарис, лестницы — джамолукот','Тараны — даббабат, лестницы — калб','Осадные башни — джамолукот, лестницы — салолим'], correct:3, img:''},
+            {q:'Что находилось на границах государства Хорезмшахов для защиты страны?', a:['Пограничные лагеря кочевников','Земляные укрепления и рвы','Деревянные сторожевые посты','Города-крепости с башенными стенами из камня и сырцового кирпича'], correct:3, img:''},
+            {q:'Каковы годы жизни султана Мухаммада Алауддина Хорезмшаха?', a:['1155–1218','1160–1223','1175–1230','1169–1220'], correct:3, img:''},
+            {q:'Какую цель поставил перед собой султан Мухаммад Хорезмшах после значительных побед в Центральной Азии?', a:['Завоевать Иран','Подчинить Индию','Расширить влияние в Закавказье','Завоевать Китай'], correct:3, img:''},
+            {q:'Когда султан Мухаммад направил посольство во главе с Бахауддином Рази и какова была его цель?', a:['В 1214 году — договориться о торговых путях','В 1215 году — получить дары','В 1216 году — собрать сведения о завоеваниях монголов и численности войска','В 1217 году — заключить военный союз'], correct:2, img:''},
+            {q:'До каких территорий расширили свои владения монголы в это время?', a:['До Уральских гор и Каспийского моря','До Памира и Средней Азии','До западных подножий Алтайских гор, Тянь-Шаня, бассейнов озёр Балхаш и Иссык-Куля','До Индийского субконтинента'], correct:2, img:''},
+            {q:'Какое послание передал Чингисхан султану Мухаммаду после тёплого приёма послов?', a:['«Скажи Мухаммаду, что я повелеваю всеми западными землями, а он — восточными»','«Передаю тебе мой титул, будем врагами и конкурировать»','«Скажи Мухаммаду, что мы готовы к войне, но мир возможен»','«Скажите Мухаммаду, что я являюсь правителем Востока, а он — правитель Запада. Пусть между нами царят верность, любовь, дружба и крепкие отношения. Необходимо наладить торговые пути и обеспечить обмен караванами»'], correct:3, img:''}
+          ] }
+        ] }
+    ]
+  },
+  {
+    id:'people', title:'Исторические личности', cover:'',
+    books:[
+      {id:'amir-temur', title:'Амир Темур', cover:'', chapters:[ {id:'main', title:'Вопросы', questions:[
+        {q:'Когда родился Амир Темур?', a:['1336','1325','1344','1318'], correct:0, img:''},
+        {q:'Где родился Амир Темур?', a:['Кеш','Самарканд','Бухара','Ургенч'], correct:0, img:''}
+      ]} ]}
+    ]
+  }
+];
+
+// --- App state ---
+let state = { cat:null, book:null, chapter:null, qIndex:0, score:0, totalTime:0, running:false, qStart:0, usedHint:false };
+
+// helpers
+function el(id){return document.getElementById(id)}
+function shuffle(arr){for(let i=arr.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr}
+
+// render main categories
+function renderCategories(){
+  const grid = el('categoriesGrid'); grid.innerHTML='';
+  DATA.forEach(cat=>{
+    const card = document.createElement('div'); card.className='card';
+    const cover = document.createElement('div'); cover.className='cover'; cover.style.backgroundImage = `linear-gradient(180deg, rgba(0,0,0,0.15), rgba(0,0,0,0.35)), url("${cat.cover || ''}")`;
+    const overlay = document.createElement('div'); overlay.className='overlay';
+    const content = document.createElement('div'); content.className='content';
+    content.innerHTML = `<div class="title">${cat.title}</div><div class="sub">${cat.books.length} разделов</div>`;
+    card.appendChild(cover); card.appendChild(overlay); card.appendChild(content);
+    card.onclick = ()=>{ openBooks(cat.id); };
+    grid.appendChild(card);
+  });
+}
+
+function openBooks(catId){
+  const cat = DATA.find(c=>c.id===catId); if(!cat) return;
+  state.cat = cat;
+  el('menuScreen').classList.remove('active');
+  el('booksScreen').classList.add('active');
+  el('booksTitle').innerText = cat.title;
+  const grid = el('booksGrid'); grid.innerHTML='';
+  cat.books.forEach(b=>{
+    const card = document.createElement('div'); card.className='card';
+    const cover = document.createElement('div'); cover.className='cover'; cover.style.backgroundImage = `linear-gradient(180deg, rgba(0,0,0,0.18), rgba(0,0,0,0.45)), url("${b.cover || ''}")`;
+    const overlay = document.createElement('div'); overlay.className='overlay';
+    const content = document.createElement('div'); content.className='content';
+    content.innerHTML = `<div class="title">${b.title}</div><div class="sub">${b.chapters.length} глав</div>`;
+    card.appendChild(cover); card.appendChild(overlay); card.appendChild(content);
+    card.onclick = ()=>{ openChapters(b.id); };
+    grid.appendChild(card);
+  });
+}
+
+function openChapters(bookId){
+  const book = state.cat.books.find(b=>b.id===bookId); if(!book) return;
+  state.book = book;
+  el('booksScreen').classList.remove('active');
+  el('chaptersScreen').classList.add('active');
+  el('chapTitle').innerText = book.title;
+  const grid = el('chapGrid'); grid.innerHTML='';
+  book.chapters.forEach(ch=>{
+    const card = document.createElement('div'); card.className='card';
+    const cover = document.createElement('div'); cover.className='cover'; cover.style.backgroundImage = `linear-gradient(180deg, rgba(0,0,0,0.18), rgba(0,0,0,0.45)), url("")`;
+    const overlay = document.createElement('div'); overlay.className='overlay';
+    const content = document.createElement('div'); content.className='content';
+    content.innerHTML = `<div class="title">${ch.title}</div><div class="sub">${ch.questions.length} вопросов</div>`;
+    card.appendChild(cover); card.appendChild(overlay); card.appendChild(content);
+    card.onclick = ()=>{ startChapter(ch.id); };
+    grid.appendChild(card);
+  });
+}
+
+function startChapter(chId){
+  const ch = state.book.chapters.find(c=>c.id===chId); if(!ch) return;
+  state.chapter = ch;
+  state.qIndex = 0; state.score=0; state.totalTime=0; state.usedHint=false;
+  el('chaptersScreen').classList.remove('active');
+  el('quizScreen').classList.add('active');
+  el('chapterLabel').innerText = ch.title;
+  el('qCount').innerText = ch.questions.length;
+  el('total').innerText = ch.questions.length;
+  showQuestion();
+}
+
+function showQuestion(){
+  const q = state.chapter.questions[state.qIndex];
+  if(!q){ showResult(); return; }
+  // shuffle answers order, but remember correct index
+  const answers = q.a.map((text,idx)=>({text, idx}));
+  shuffle(answers);
+  q._order = answers; // store order for checking
+  el('questionText').innerText = q.q;
+  if(q.img){ el('qImage').src = q.img; el('qImage').style.display='block'; } else { el('qImage').style.display='none'; }
+  const ansDiv = el('answers'); ansDiv.innerHTML = '';
+  answers.forEach((ansObj, btnIndex)=>{
+    const btn = document.createElement('button'); btn.className='ans-btn'; btn.innerText = ansObj.text;
+    btn.onclick = ()=>{ checkAnswer(ansObj.idx, btn, q); };
+    ansDiv.appendChild(btn);
+  });
+  el('currentNo').innerText = state.qIndex+1;
+  el('score').innerText = state.score;
+  // timer start
+  startQTimer();
+}
+
+// timer per question
+let qTimerInterval = null;
+function startQTimer(){ stopQTimer(); state.qStart = performance.now(); el('qTimer').innerText = '0.0'; qTimerInterval = setInterval(()=>{
+  const sec = ((performance.now() - state.qStart)/1000).toFixed(1); el('qTimer').innerText = sec;
+},100); }
+function stopQTimer(){ if(qTimerInterval){ clearInterval(qTimerInterval); qTimerInterval=null; } }
+
+// check answer: correctIndex is original index in q.a
+function checkAnswer(originalIdx, btn, q){
+  stopQTimer();
+  const elapsed = (performance.now() - state.qStart)/1000; state.totalTime += elapsed;
+  // find currently displayed order to map
+  const chosenText = btn.innerText;
+  const chosenIndexInOriginal = originalIdx;
+  const correct = (chosenIndexInOriginal === q.correct);
+  if(correct){
+    playSound('ok');
+    state.score++;
+    // short delay then next
+    setTimeout(()=>{ state.qIndex++; if(state.qIndex < state.chapter.questions.length) showQuestion(); else showResult(); },700);
+  } else {
+    playSound('bad');
+    // skip to next question after short delay
+    setTimeout(()=>{ state.qIndex++; if(state.qIndex < state.chapter.questions.length) showQuestion(); else showResult(); },900);
+  }
+  el('score').innerText = state.score;
+  el('totalTime').innerText = state.totalTime.toFixed(1);
+}
+
+// skip button
+el('skipBtn').onclick = ()=>{ stopQTimer(); state.totalTime += (performance.now()-state.qStart)/1000; state.qIndex++; if(state.qIndex < state.chapter.questions.length) showQuestion(); else showResult(); };
+
+// hint button -> open shop modal or use purchased hint
+el('hintBtn').onclick = ()=>{ openShop(); };
+
+// shop modal functions (simulation of ad watch)
+function openShop(){ el('shopModal').style.display='flex'; }
+function closeShop(){ el('shopModal').style.display='none'; }
+
+el('watchAdBtn').onclick = ()=>{
+  // simulate watching ad (3s)
+  el('watchAdBtn').innerText = 'Смотрю...'; el('watchAdBtn').disabled=true;
+  setTimeout(()=>{
+    el('watchAdBtn').innerText = 'Смотреть (симуляция)'; el('watchAdBtn').disabled=false; closeShop(); giveHint();
+  },2500);
+}
+
+function giveHint(){ // remove one wrong option from current question
+  const q = state.chapter.questions[state.qIndex]; if(!q) return; const answerBtns = Array.from(el('answers').children);
+  // find indices of wrong answers in current displayed order
+  const wrong = q._order.filter(x=> x.idx !== q.correct);
+  if(wrong.length<=0) return;
+  // choose random wrong to remove
+  const toRemove = wrong[Math.floor(Math.random()*wrong.length)];
+  // find button whose innerText == toRemove.text and hide it
+  for(const btn of answerBtns){ if(btn.innerText === toRemove.text){ btn.style.opacity = '0.35'; btn.disabled = true; btn.innerText = btn.innerText + ' (убран)'; break; } }
+}
+
+// result
+function showResult(){ stopQTimer(); el('quizScreen').classList.remove('active'); el('resultScreen').classList.add('active');
+  const total = state.chapter.questions.length; const score = state.score; const percent = Math.round((score/total)*100);
+  el('resultScore').innerText = `Правильных ответов: ${score} из ${total}`;
+  el('resultTime').innerText = `Всего время: ${state.totalTime.toFixed(1)} с`;
+  el('resultPercent').innerText = `Точность: ${percent}%`;
+  // rating: 3 stars if percent > 80, 2 stars if >50, else 1
+  let stars = 1; if(percent>=80) stars=3; else if(percent>=50) stars=2; const r = el('rating'); r.innerHTML = 'Рейтинг: ' + '★'.repeat(stars) + '☆'.repeat(3-stars);
+}
+
+function backToMenu(){ // reset and go to main menu
+  state = { cat:null, book:null, chapter:null, qIndex:0, score:0, totalTime:0, running:false, qStart:0 };
+  el('resultScreen').classList.remove('active');
+  el('quizScreen').classList.remove('active');
+  el('chaptersScreen').classList.remove('active');
+  el('booksScreen').classList.remove('active');
+  el('menuScreen').classList.add('active');
+  renderCategories();
+}
+
+function goBack(){ // used on books/chapters
+  if(el('chaptersScreen').classList.contains('active')){ el('chaptersScreen').classList.remove('active'); el('booksScreen').classList.add('active'); }
+  else if(el('booksScreen').classList.contains('active')){ el('booksScreen').classList.remove('active'); el('menuScreen').classList.add('active'); }
+}
+function goBackToMenu(){ el('quizScreen').classList.remove('active'); el('chaptersScreen').classList.add('active'); }
+
+// simple sound generator via WebAudio
+const AudioCtx = window.AudioContext || window.webkitAudioContext; const ctx = AudioCtx ? new AudioCtx() : null;
+function playSound(kind){ if(!ctx) return; const o = ctx.createOscillator(); const g = ctx.createGain(); o.connect(g); g.connect(ctx.destination); if(kind==='ok'){ o.frequency.value = 880; g.gain.value = 0.05; o.type='sine'; o.start(); setTimeout(()=>{ o.stop(); },150); }
+ else { o.frequency.value = 120; g.gain.value = 0.06; o.type='sawtooth'; o.start(); setTimeout(()=>{ o.stop(); },350); } }
+
+// settings and shop
+el('shopBtn').onclick = ()=> openShop(); el('settingsBtn').onclick = ()=> alert('Настройки: будут добавлены позже');
+
+// initial render
+renderCategories();
+</script></body>
+</html>
